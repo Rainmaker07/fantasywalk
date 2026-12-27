@@ -1,0 +1,112 @@
+name: Build
+# Runs only on request: the "Run workflow" button, or a change to ci/run-request.
+on:
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: Send to TestFlight
+        type: boolean
+        default: true
+  push:
+    branches: [main, 'claude/serene-brahmagupta-2uxk4v']
+    paths: [ci/run-request]
+permissions: {contents: read}
+concurrency: {group: build, cancel-in-progress: true}
+
+jobs:
+  check:
+    name: Build and test
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Generate the Xcode project
+        run: |
+          xcodebuild -version
+          brew install xcodegen
+          xcodegen generate
+      - name: Pick a simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[(k,x['name'],x['udid']) for k,v in d.items() if 'iOS-26' in k for x in v if x['name'].startswith('iPhone')]
+          c.sort(key=lambda t:('Pro' in t[1] and 'Max' not in t[1], t[0]))
+          print(c[-1][2])")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+      - name: Test
+        run: |
+          set -o pipefail
+          xcodebuild test -project Fantasywalk.xcodeproj -scheme Fantasywalk -destination "id=$UDID" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning: .*Fantasywalk/|Test Case|TEST|BUILD|Executed" || { tail -60 build.log; exit 1; }
+      - name: Screenshots
+        run: |
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/Fantasywalk.app
+          mkdir shots
+          shot() { n=$1; shift; xcrun simctl launch --terminate-running-process "$UDID" app.fantasywalk.journeys -demoKm 502 "$@"; sleep 6; xcrun simctl io "$UDID" screenshot --type=jpeg "shots/$n.jpg"; sips -Z 1100 "shots/$n.jpg" >/dev/null; }
+          shot 1-start -demoOnboarding YES
+          shot 2-walk
+          shot 3-walk-one -demoOne YES -demoJourney flatlands
+          shot 4-map -demoTab map
+          shot 5-map-ink -demoTab map -demoInk YES
+          shot 6-journeys -demoTab journeys
+          shot 7-arrival -demoArrival YES -demoKm 740
+          shot 8-settings -demoTab settings
+      - uses: actions/upload-artifact@v5
+        with: {name: screenshots, path: shots}
+
+  testflight:
+    name: TestFlight
+    needs: check
+    if: github.event_name == 'push' || inputs.testflight
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      BUNDLE_ID: ${{ secrets.BUNDLE_ID }}
+    steps:
+      - name: Look for the secrets
+        id: ready
+        env:
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          for v in TEAM_ID KEY_ID ISSUER_ID BUNDLE_ID KEY_P8; do
+            if [ -z "${!v}" ]; then echo "::warning::TestFlight skipped: the secret for $v is not set. See SETUP.md."; exit 0; fi
+          done
+          echo "$KEY_P8" > "$RUNNER_TEMP/key.p8"
+          echo "ok=yes" >> "$GITHUB_OUTPUT"
+      - if: steps.ready.outputs.ok
+        uses: actions/checkout@v5
+      - name: Archive
+        if: steps.ready.outputs.ok
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          set -o pipefail
+          # Built unsigned, then given its entitlements; the export step below signs it for the App Store.
+          xcodebuild archive -project Fantasywalk.xcodeproj -scheme Fantasywalk -destination 'generic/platform=iOS' \
+            -archivePath build/Fantasywalk.xcarchive BUNDLE_ID="$BUNDLE_ID" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|ARCHIVE" || { tail -60 build.log; exit 1; }
+          codesign --force --sign - --entitlements Fantasywalk/Fantasywalk.entitlements build/Fantasywalk.xcarchive/Products/Applications/Fantasywalk.app
+      - name: Sign and upload
+        if: steps.ready.outputs.ok
+        run: |
+          cat > export.plist <<P
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>destination</key><string>upload</string>
+          <key>signingStyle</key><string>automatic</string>
+          <key>teamID</key><string>$TEAM_ID</string>
+          <key>testFlightInternalTestingOnly</key><true/>
+          </dict></plist>
+          P
+          xcodebuild -exportArchive -archivePath build/Fantasywalk.xcarchive -exportOptionsPlist export.plist -exportPath build/export \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/key.p8"
