@@ -13,6 +13,7 @@
 <key>LSRequiresIPhoneOS</key><true/>
 <key>ITSAppUsesNonExemptEncryption</key><false/>
 <key>NSHealthShareUsageDescription</key><string>Your steps and walking distance move you along your journeys. They never leave this iPhone.</string>
+<key>NSHealthUpdateUsageDescription</key><string>Fantasywalk only reads your steps and distance. It does not add or change anything in Apple Health.</string>
 <key>UIAppFonts</key><array><string>Marcellus-Regular.ttf</string></array>
 <key>UILaunchScreen</key><dict/>
 <key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
