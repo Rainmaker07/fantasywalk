@@ -53,6 +53,7 @@ jobs:
           shot 6-journeys -demoTab journeys
           shot 7-arrival -demoArrival YES -demoKm 740
           shot 8-settings -demoTab settings
+          shot 9-artwork -demoTab settings -demoArtwork YES
       - uses: actions/upload-artifact@v5
         with: {name: screenshots, path: shots}
 

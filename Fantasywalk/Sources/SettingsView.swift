@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @Environment(AppStore.self) private var store
+    /// Opens "Your artwork" straight away for the build's screenshots.
+    @State private var demoArtwork = UserDefaults.standard.bool(forKey: "demoArtwork")
 
     var body: some View {
         NavigationStack {
@@ -31,6 +33,7 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(Color.night.ignoresSafeArea())
             .navigationTitle("Settings")
+            .navigationDestination(isPresented: $demoArtwork) { ArtworkView() }
         }
     }
 }
@@ -112,7 +115,12 @@ struct OnboardingView: View {
 }
 
 struct ArtworkView: View {
-    struct Slot: Identifiable, Hashable { let id: String; let name: String }
+    struct Slot: Identifiable, Hashable {
+        struct Use: Hashable { let title: String; let detail: String }
+        let id: String
+        let name: String
+        let uses: [Use]
+    }
     @Environment(Artwork.self) private var artwork
     @State private var chosen: Slot?
     @State private var showPhotos = false
@@ -122,19 +130,29 @@ struct ArtworkView: View {
 
     private let paintings: [Slot] = {
         var seen = Set<String>()
-        return Journey.all.flatMap(\.scenes).filter { seen.insert($0.art).inserted }.map { Slot(id: $0.art, name: $0.name) }
+        return Journey.all.flatMap(\.scenes).filter { seen.insert($0.art).inserted }.map { scene in
+            var uses = Journey.all.compactMap { journey -> Slot.Use? in
+                let lines = journey.uses(ofArt: scene.art)
+                return lines.isEmpty ? nil : Slot.Use(title: journey.title, detail: lines.joined(separator: "\n"))
+            }
+            if scene.art == "hills" { uses.insert(Slot.Use(title: "Welcome screen", detail: "Shown when you first open the app"), at: 0) }
+            return Slot(id: scene.art, name: scene.name, uses: uses)
+        }
     }()
-    private let maps = Journey.all.flatMap { [Slot(id: "map_" + $0.id, name: $0.title), Slot(id: "ink_" + $0.id, name: $0.title + ", ink")] }
+    private let maps = Journey.all.flatMap { journey in
+        [Slot(id: "map_" + journey.id, name: "Painted map", uses: [.init(title: journey.title, detail: "Map tab, painted style")]),
+         Slot(id: "ink_" + journey.id, name: "Old ink map", uses: [.init(title: journey.title, detail: "Map tab, old ink style")])]
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Tap a picture to use your own. It stays on this iPhone.").font(.subheadline)
+                Text("Tap a picture to use your own. It stays on this iPhone. Under each one is where it appears. A journey's own page shows the painting for the stretch you are on.").font(.subheadline)
                 Text("Paintings").font(.headline)
-                grid(paintings)
+                list(paintings)
                 Text("Maps").font(.headline)
                 Text("The trail is not drawn on your own maps.").font(.footnote).foregroundStyle(.secondary)
-                grid(maps)
+                list(maps)
             }
             .padding(18)
         }
@@ -156,8 +174,8 @@ struct ArtworkView: View {
         .alert("That picture could not be used", isPresented: $failed) { Button("OK") {} } message: { Text("Try a JPEG, PNG or HEIC picture.") }
     }
 
-    private func grid(_ slots: [Slot]) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible())], spacing: 18) {
+    private func list(_ slots: [Slot]) -> some View {
+        LazyVStack(spacing: 12) {
             ForEach(slots) { slot in
                 Menu {
                     Button("Choose photo", systemImage: "photo") { chosen = slot; showPhotos = true }
@@ -166,12 +184,24 @@ struct ArtworkView: View {
                         Button("Use the original", systemImage: "arrow.uturn.backward", role: .destructive) { artwork.restore(slot.id) }
                     }
                 } label: {
-                    VStack(alignment: .leading, spacing: 5) {
-                        ArtView(key: slot.id).frame(height: 180).clipShape(.rect(cornerRadius: 22))
-                        Text(slot.name).font(.inscription(17, relativeTo: .body)).lineLimit(2).multilineTextAlignment(.leading)
-                        if artwork.custom.contains(slot.id) { Text("Added by you").font(.footnote).foregroundStyle(Color.gold) }
+                    HStack(alignment: .top, spacing: 14) {
+                        ArtView(key: slot.id).frame(width: 92, height: 160).clipShape(.rect(cornerRadius: 18))
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(slot.name).font(.inscription(19, relativeTo: .headline))
+                            if artwork.custom.contains(slot.id) { Text("Added by you").font(.footnote).foregroundStyle(Color.gold) }
+                            ForEach(slot.uses, id: \.self) { use in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(use.title).font(.footnote.weight(.semibold))
+                                    Text(use.detail).font(.footnote).foregroundStyle(.white.opacity(0.75))
+                                }
+                            }
+                        }
+                        .multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
                     }
                     .foregroundStyle(.white)
+                    .padding(12)
+                    .background(.white.opacity(0.07), in: .rect(cornerRadius: 26))
                 }
             }
         }

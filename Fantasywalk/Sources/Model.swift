@@ -26,6 +26,20 @@ struct Journey: Codable, Identifiable, Hashable {
 
     func nextStop(at km: Double) -> Stop? { stops.first { $0.km > km } }
 
+    /// Where a painting appears on this journey, in words. Empty if it is not used here.
+    func uses(ofArt key: String) -> [String] {
+        var lines: [String] = []
+        let stretches = scenes.indices.filter { scenes[$0].art == key }.map { i in
+            let end = i + 1 < scenes.count ? scenes[i + 1].fromKm : totalKm
+            return "\(Int(scenes[i].fromKm.rounded()).formatted())–\(Int(end.rounded()).formatted()) km"
+        }
+        if !stretches.isEmpty { lines.append("Walk screen from " + stretches.joined(separator: " and ")) }
+        let arrivals = stops.dropFirst().filter { scene(at: $0.km).art == key }.map(\.name)
+        if !arrivals.isEmpty { lines.append("Arriving at " + arrivals.joined(separator: ", ")) }
+        if scenes.last?.art == key { lines.append("Cover in the Journeys list") }
+        return lines
+    }
+
     /// Position along `map.route`, as a fractional index.
     func routePosition(at km: Double) -> Double {
         guard km > 0 else { return Double(map.stopIndex[0]) }

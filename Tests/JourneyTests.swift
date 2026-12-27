@@ -31,6 +31,16 @@ final class JourneyTests: XCTestCase {
         XCTAssertEqual(j.scene(at: 502).art, "heath")
     }
 
+    func testEveryPaintingSaysWhereItIsUsed() {
+        for key in Set(Journey.all.flatMap(\.scenes).map(\.art)) {
+            XCTAssertFalse(Journey.all.flatMap { $0.uses(ofArt: key) }.isEmpty, key)
+        }
+        let lines = Journey.with(id: "mountdoom").uses(ofArt: "volcano")
+        XCTAssertEqual(lines.count, 3)
+        XCTAssertEqual(lines[1], "Arriving at Cirith Ungol, Mount Doom")
+        XCTAssertTrue(Journey.with(id: "carthag").uses(ofArt: "volcano").isEmpty)
+    }
+
     func testSwitchingJourneysSplitsTheTime() {
         let picks = [Selection(journey: "a", from: at(5)), Selection(journey: "b", from: at(10)), Selection(journey: "a", from: at(12))]
         let a = Timeline.periods(for: "a", selections: picks, start: at(1), now: at(20))
