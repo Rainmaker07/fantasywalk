@@ -48,7 +48,7 @@ struct WalkPage: View {
         let last = journey.stops[journey.reached(at: km) - 1], next = journey.nextStop(at: km)
         VStack(alignment: .leading, spacing: 6) {
             Text(journey.title).font(.subheadline.weight(.medium))
-            Text(heading(last: last, next: next)).font(.inscription(40, relativeTo: .largeTitle)).lineLimit(3).minimumScaleFactor(0.7)
+            Text(heading(km: km, last: last, next: next)).font(.inscription(40, relativeTo: .largeTitle)).lineLimit(3).minimumScaleFactor(0.7)
                 .accessibilityAddTraits(.isHeader)
             if let next { Text(ahead(next, km)).font(.callout) }
             Spacer(minLength: 24)
@@ -60,9 +60,10 @@ struct WalkPage: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func heading(last: Journey.Stop, next: Journey.Stop?) -> String {
-        guard next != nil else { return "You made it to \(last.name)" }
-        return last.km == 0 ? "Setting out from \(last.name)" : "\(last.name) is behind you"
+    private func heading(km: Double, last: Journey.Stop, next: Journey.Stop?) -> String {
+        guard let next else { return "You made it to \(last.name)" }
+        if last.km > 0 { return "\(last.name) is behind you" }
+        return km < 1 ? "Setting out from \(last.name)" : "On the way to \(next.name)"
     }
 
     private func ahead(_ next: Journey.Stop, _ km: Double) -> String {

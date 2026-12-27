@@ -84,7 +84,7 @@ struct OnboardingView: View {
                                 Image(systemName: store.saved.mode == mode ? "checkmark.circle.fill" : "circle").foregroundStyle(Color.gold).font(.title3)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(mode.title).font(.headline)
-                                    Text(mode.detail).font(.subheadline)
+                                    Text(mode.detail).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer(minLength: 0)
                             }

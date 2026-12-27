@@ -24,7 +24,11 @@ struct MapView: View {
                             ForEach(Journey.all) { Text($0.title).tag($0.id) }
                         }
                     } label: {
-                        Label(journey.title, systemImage: "chevron.down").labelStyle(.titleAndIcon).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        HStack(spacing: 6) {
+                            Text(journey.title).lineLimit(1)
+                            Image(systemName: "chevron.down")
+                        }
+                        .font(.subheadline.weight(.semibold))
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -65,8 +69,11 @@ struct TrailMapView: View {
             }
             .scrollPosition($position)
             .scrollIndicators(.hidden)
-            .onAppear { center(spot, screen.size.height) }
-            .onChange(of: km) { center(spot, screen.size.height) }
+            // Scrolling has to wait until the map has been laid out, or it is ignored.
+            .task(id: km) {
+                try? await Task.sleep(for: .milliseconds(150))
+                center(spot, screen.size.height)
+            }
         }
     }
 
