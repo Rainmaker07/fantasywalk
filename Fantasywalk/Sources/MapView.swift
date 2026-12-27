@@ -43,7 +43,6 @@ struct MapView: View {
 
 struct TrailMapView: View {
     @Environment(Artwork.self) private var artwork
-    @State private var position = ScrollPosition()
     let journey: Journey
     let km: Double
     let style: MapStyle
@@ -53,6 +52,7 @@ struct TrailMapView: View {
         GeometryReader { screen in
             let w = screen.size.width, h = w * journey.map.aspect, here = journey.routePosition(at: km)
             let spot = scaled(journey.point(atRoute: here), w, h)
+            ScrollViewReader { proxy in
             ScrollView {
                 ZStack(alignment: .topLeading) {
                     Image(uiImage: artwork.image(key)).resizable().frame(width: w, height: h).accessibilityHidden(true)
@@ -66,18 +66,24 @@ struct TrailMapView: View {
                         .shadow(color: .black.opacity(0.5), radius: 4).position(spot).accessibilityLabel("You are here")
                 }
                 .frame(width: w, height: h)
+                // An invisible marker in the layout at your position, for the map to scroll to.
+                .background(alignment: .top) {
+                    VStack(spacing: 0) {
+                        Color.clear.frame(height: max(0, spot.y))
+                        Color.clear.frame(height: 1).id("here")
+                    }
+                }
             }
-            .scrollPosition($position)
             .scrollIndicators(.hidden)
             // Scrolling has to wait until the map has been laid out, or it is ignored.
             .task(id: km) {
                 try? await Task.sleep(for: .milliseconds(150))
-                center(spot, screen.size.height)
+                proxy.scrollTo("here", anchor: UnitPoint(x: 0.5, y: 0.55))
+            }
             }
         }
     }
 
-    private func center(_ spot: CGPoint, _ height: CGFloat) { position.scrollTo(y: max(0, spot.y - height * 0.55)) }
     private func scaled(_ p: CGPoint, _ w: CGFloat, _ h: CGFloat) -> CGPoint { CGPoint(x: p.x * w, y: p.y * h) }
 
     private func trail(from a: Double, to b: Double, _ w: CGFloat, _ h: CGFloat) -> Path {
