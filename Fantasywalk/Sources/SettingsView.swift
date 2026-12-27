@@ -188,6 +188,7 @@ struct ArtworkView: View {
                         ArtView(key: slot.id).frame(width: 92, height: 160).clipShape(.rect(cornerRadius: 18))
                         VStack(alignment: .leading, spacing: 8) {
                             Text(slot.name).font(.inscription(19, relativeTo: .headline))
+                            if let place = Journey.resembles[slot.id] { Label(place, systemImage: "mappin.and.ellipse").font(.subheadline) }
                             if artwork.custom.contains(slot.id) { Text("Added by you").font(.footnote).foregroundStyle(Color.gold) }
                             ForEach(slot.uses, id: \.self) { use in
                                 VStack(alignment: .leading, spacing: 2) {

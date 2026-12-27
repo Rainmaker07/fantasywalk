@@ -34,6 +34,7 @@ final class JourneyTests: XCTestCase {
     func testEveryPaintingSaysWhereItIsUsed() {
         for key in Set(Journey.all.flatMap(\.scenes).map(\.art)) {
             XCTAssertFalse(Journey.all.flatMap { $0.uses(ofArt: key) }.isEmpty, key)
+            XCTAssertNotNil(Journey.resembles[key], key)
         }
         let lines = Journey.with(id: "mountdoom").uses(ofArt: "volcano")
         XCTAssertEqual(lines.count, 3)

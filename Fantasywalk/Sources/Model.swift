@@ -26,6 +26,25 @@ struct Journey: Codable, Identifiable, Hashable {
 
     func nextStop(at km: Double) -> Stop? { stops.first { $0.km > km } }
 
+    /// The part of the books each painting stands for. These are loose matches, to help choose your own pictures.
+    static let resembles: [String: String] = [
+        "hills": "The Shire",
+        "heath": "Weathertop and the lonely lands east of Bree",
+        "valley": "Rivendell",
+        "snowpass": "The Misty Mountains",
+        "gold": "Lothlórien",
+        "gorge": "The Great River, or the forest river in Mirkwood",
+        "marsh": "The Dead Marshes",
+        "ashpass": "The Morgul Vale and Cirith Ungol",
+        "volcano": "Mordor and Mount Doom",
+        "lonepeak": "The Long Lake and the Lonely Mountain",
+        "plains": "The plains of Rohan",
+        "delta": "The Anduin between Pelargir and Minas Tirith",
+        "dunes": "The open desert of Arrakis",
+        "rocklands": "The Shield Wall and the rock country of Arrakis",
+        "dunesnight": "The deep desert of Arrakis at night",
+    ]
+
     /// Where a painting appears on this journey, in words. Empty if it is not used here.
     func uses(ofArt key: String) -> [String] {
         var lines: [String] = []
