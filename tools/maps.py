@@ -30,7 +30,7 @@ def route(k, seed, aspect):
 
 def spaced(kms, last):
     """Route index of each stop: legs drawn to scale, but never so short that two labels collide."""
-    legs = np.diff(kms) / kms[-1]; floor = .055
+    legs = np.diff(kms) / kms[-1]; floor = .072
     short = legs < floor
     for _ in range(8):
         w = np.where(short, floor, legs * (1 - floor * short.sum()) / legs[~short].sum()); short = short | (w < floor)
