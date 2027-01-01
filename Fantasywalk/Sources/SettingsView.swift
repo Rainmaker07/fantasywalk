@@ -208,6 +208,7 @@ struct ArtworkView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(use.title).font(.footnote.weight(.semibold))
                                     Text(use.detail).font(.footnote).foregroundStyle(.white.opacity(0.75))
+                                        .fixedSize(horizontal: false, vertical: true)   // never cut off
                                 }
                             }
                         }

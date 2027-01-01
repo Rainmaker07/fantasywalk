@@ -85,11 +85,16 @@ struct WalkPage: View {
     private func heading(km: Double, last: Journey.Stop, next: Journey.Stop?) -> String {
         guard let next else { return "You made it to \(last.name)" }
         if last.km > 0 { return "\(last.name) is behind you" }
-        return km < 1 ? "Setting out from \(last.name)" : "On the way to \(next.name)"
+        return km < 1 ? "Setting out from \(inSentence(last))" : "On the way to \(inSentence(next))"
+    }
+
+    /// "the 1,000 km mark" rather than "1,000 km mark".
+    private func inSentence(_ stop: Journey.Stop) -> String {
+        stop.name.hasSuffix("km mark") ? "the \(stop.name)" : stop.name
     }
 
     private func ahead(_ next: Journey.Stop, _ km: Double) -> String {
-        let left = next.km - km, text = "\(left.km) to \(next.name)"
+        let left = next.km - km, text = "\(left.km) to \(inSentence(next))"
         guard let days = store.daysLeft(km: left) else { return text }
         return text + (days == 1 ? ", about a day away" : ", about \(days) days away")
     }
