@@ -32,7 +32,7 @@ struct JourneyCard: View {
     var body: some View {
         let km = min(store.progress(journey).km, journey.totalKm)
         let selected = store.saved.mode == .one && store.current == journey.id
-        ArtView(key: (journey.scenes.last ?? journey.scenes[0]).art, alignment: .init(horizontal: .center, vertical: .center))
+        ArtView(key: (journey.scenes.last ?? journey.scenes[0]).art)
             .frame(height: 172)
             .overlay { LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.8)], startPoint: .top, endPoint: .bottom) }
             .overlay(alignment: .bottomLeading) {
@@ -82,9 +82,19 @@ struct JourneyDetail: View {
                             }
                             .buttonStyle(.glassProminent)
                         }
+                    } else if store.focus == journey.id {
+                        Label("Showing on Walk and Map", systemImage: "checkmark").foregroundStyle(Color.gold)
+                    } else {
+                        Button { store.focus = journey.id } label: {
+                            Text("Show on Walk and Map").fontWeight(.semibold).frame(maxWidth: .infinity).padding(.vertical, 6)
+                        }
+                        .buttonStyle(.glass)
                     }
                     if let branch = journey.branch {
-                        Label("Branches off \(Journey.with(id: branch.journey).title) after \(branch.km.km)", systemImage: "arrow.triangle.branch").font(.subheadline)
+                        road(Journey.with(id: branch.journey), "Branches off \(Journey.with(id: branch.journey).title) after \(branch.km.km)")
+                    }
+                    ForEach(journey.roads) { other in
+                        road(other, "\(other.title) branches off after \((other.branch?.km ?? 0).km)")
                     }
                     VStack(spacing: 0) {
                         ForEach(journey.stops.indices, id: \.self) { i in
@@ -106,6 +116,18 @@ struct JourneyDetail: View {
         .ignoresSafeArea(edges: .top)
         .background(Color.night.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func road(_ other: Journey, _ text: String) -> some View {
+        NavigationLink(value: other) {
+            HStack {
+                Label(text, systemImage: "arrow.triangle.branch").multilineTextAlignment(.leading)
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(.secondary)
+            }
+            .font(.subheadline)
+        }
+        .buttonStyle(.plain)
     }
 
     private func stopRow(_ i: Int, reached: Bool, date: Date?) -> some View {

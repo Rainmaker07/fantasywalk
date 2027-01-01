@@ -24,7 +24,7 @@ struct SettingsView: View {
                 Section("Distances") {
                     ForEach(Journey.all) { journey in
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("\(journey.title), \(journey.totalKm.km)").font(.subheadline.weight(.medium))
+                            Text("\(journey.title), \(journey.estimate ? "about " : "")\(journey.totalKm.km)").font(.subheadline.weight(.medium))
                             Text(journey.source).font(.footnote).foregroundStyle(.secondary)
                         }
                     }
@@ -56,9 +56,7 @@ struct TrackingOptions: View {
         } header: {
             Text("Tracking")
         } footer: {
-            Text(store.saved.mode == .all
-                 ? "Every step counts on every journey."
-                 : "Steps count only on the current journey. The others keep their distance until you return to them.")
+            Text(store.saved.mode.detail + (store.saved.mode == .one ? " The others keep their distance until you return to them." : ""))
         }
         Section {
             DatePicker("Start date", selection: Binding(get: { store.saved.start }, set: { store.setStart($0) }), in: ...Date.now, displayedComponents: .date)
@@ -76,40 +74,56 @@ struct OnboardingView: View {
         ZStack {
             ArtView(key: "hills").ignoresSafeArea()
             LinearGradient(colors: [.black.opacity(0.6), .clear, .black.opacity(0.3)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Walk somewhere far away").font(.inscription(42, relativeTo: .largeTitle)).accessibilityAddTraits(.isHeader)
-                Text("Your everyday steps carry you across Middle-earth and Dune.").font(.callout)
-                Spacer()
-                VStack(alignment: .leading, spacing: 14) {
-                    ForEach(TrackingMode.allCases) { mode in
-                        Button { store.setMode(mode) } label: {
-                            HStack(alignment: .top, spacing: 12) {
-                                Image(systemName: store.saved.mode == mode ? "checkmark.circle.fill" : "circle").foregroundStyle(Color.gold).font(.title3)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(mode.title).font(.headline)
-                                    Text(mode.detail).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+            GeometryReader { geo in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Walk somewhere far away").font(.inscription(42, relativeTo: .largeTitle)).accessibilityAddTraits(.isHeader)
+                        Text("Your everyday steps carry you across Middle-earth and Dune.").font(.callout)
+                        Spacer()
+                        VStack(alignment: .leading, spacing: 14) {
+                            ForEach(TrackingMode.allCases) { mode in
+                                Button { store.setMode(mode) } label: {
+                                    HStack(alignment: .top, spacing: 12) {
+                                        Image(systemName: store.saved.mode == mode ? "checkmark.circle.fill" : "circle").foregroundStyle(Color.gold).font(.title3)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(mode.title).font(.headline)
+                                            Text(mode.detail).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                                        }
+                                        Spacer(minLength: 0)
+                                    }
+                                    .contentShape(.rect)
                                 }
-                                Spacer(minLength: 0)
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(store.saved.mode == mode ? .isSelected : [])
                             }
-                            .contentShape(.rect)
+                            if store.saved.mode == .one {
+                                HStack {
+                                    Text("First journey")
+                                    Spacer()
+                                    Picker("First journey", selection: Binding(get: { store.current }, set: { store.select(Journey.with(id: $0)) })) {
+                                        ForEach(Journey.all) { Text($0.title).tag($0.id) }
+                                    }
+                                    .pickerStyle(.menu).labelsHidden()
+                                }
+                            }
+                            Divider()
+                            DatePicker("Start date", selection: Binding(get: { store.saved.start }, set: { store.setStart($0) }), in: ...Date.now, displayedComponents: .date)
+                            Button {
+                                working = true
+                                Task { await store.finishOnboarding(); working = false }
+                            } label: {
+                                Text("Connect Apple Health").fontWeight(.semibold).foregroundStyle(Color.night).frame(maxWidth: .infinity).padding(.vertical, 8)
+                            }
+                            .buttonStyle(.glassProminent).disabled(working)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(store.saved.mode == mode ? .isSelected : [])
+                        .padding(20)
+                        .glassEffect(.regular.tint(.black.opacity(0.35)), in: .rect(cornerRadius: 30))
                     }
-                    Divider()
-                    DatePicker("Start date", selection: Binding(get: { store.saved.start }, set: { store.setStart($0) }), in: ...Date.now, displayedComponents: .date)
-                    Button {
-                        working = true
-                        Task { await store.finishOnboarding(); working = false }
-                    } label: {
-                        Text("Connect Apple Health").fontWeight(.semibold).foregroundStyle(Color.night).frame(maxWidth: .infinity).padding(.vertical, 8)
-                    }
-                    .buttonStyle(.glassProminent).disabled(working)
+                    .foregroundStyle(.white).padding(.horizontal, 20).padding(.vertical, 14)
+                    .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .topLeading)
                 }
-                .padding(20)
-                .glassEffect(.regular.tint(.black.opacity(0.35)), in: .rect(cornerRadius: 30))
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .foregroundStyle(.white).padding(.horizontal, 20).padding(.vertical, 14)
         }
     }
 }

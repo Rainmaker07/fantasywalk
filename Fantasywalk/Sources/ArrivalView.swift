@@ -28,6 +28,16 @@ struct ArrivalView: View {
                         Stat(value: progress.bestDay.km, label: "best day")
                         if let next { Stat(value: next.name, label: "next, \((next.km - stop.km).km)") }
                     }
+                    ForEach(journey.roads(at: stop.km)) { road in
+                        Button {
+                            if store.saved.mode == .one { store.select(road) } else { store.focus = road.id }
+                            dismiss()
+                        } label: {
+                            Label("A road branches here: \(road.title)", systemImage: "arrow.triangle.branch")
+                                .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 4)
+                        }
+                        .buttonStyle(.glass)
+                    }
                     HStack(spacing: 10) {
                         Button { dismiss() } label: {
                             Text(next == nil ? "Done" : "Walk on").fontWeight(.semibold).foregroundStyle(Color.night).frame(maxWidth: .infinity).padding(.vertical, 6)
@@ -49,7 +59,11 @@ struct ArrivalView: View {
         }
         .sensoryFeedback(.success, trigger: postcard != nil)
         .task {
-            let renderer = ImageRenderer(content: Postcard(image: artwork.image(art), place: stop.name, detail: "\(stop.km.km) on foot"))
+            // Drawn once the screen has finished appearing, so the animation stays smooth.
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled,
+                  let picture = await artwork.load(artwork.request(art, pixels: CGSize(width: 1080, height: 1350))) else { return }
+            let renderer = ImageRenderer(content: Postcard(image: picture, place: stop.name, detail: "\(stop.km.km) on foot"))
             renderer.scale = 3
             postcard = renderer.uiImage.map { Image(uiImage: $0) }
         }

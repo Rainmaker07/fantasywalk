@@ -60,4 +60,32 @@ final class JourneyTests: XCTestCase {
         XCTAssertEqual(p.date(reaching: 6), at(2))
         XCTAssertNil(p.date(reaching: 10))
     }
+
+    @MainActor func testArrivalsAreNeitherLostNorRepeated() {
+        var seen: [String: Int] = [:]
+        let km = ["mountdoom": 400.0, "carthag": 60.0]
+        let first = Arrival.news(km: km, seen: &seen, current: "carthag", lowering: false)
+        XCTAssertEqual(first.map(\.journey.id), ["carthag", "mountdoom"])
+        XCTAssertEqual(first.map(\.stopIndex), [1, 3])
+        XCTAssertTrue(Arrival.news(km: [:], seen: &seen, current: "carthag", lowering: false).isEmpty)
+        XCTAssertTrue(Arrival.news(km: km, seen: &seen, current: "carthag", lowering: false).isEmpty)
+        XCTAssertTrue(Arrival.news(km: [:], seen: &seen, current: "carthag", lowering: true).isEmpty)
+        XCTAssertEqual(Arrival.news(km: km, seen: &seen, current: "carthag", lowering: false).count, 2)
+    }
+
+    @MainActor func testOlderSavedSettingsSurviveNewOnes() throws {
+        let old = Data(#"{"onboarded":true,"mode":"one"}"#.utf8)
+        let saved = try JSONDecoder().decode(AppStore.Saved.self, from: old)
+        XCTAssertTrue(saved.onboarded)
+        XCTAssertEqual(saved.mode, .one)
+        XCTAssertEqual(saved.selections.first?.journey, "mountdoom")
+    }
+
+    func testStopsRunForwardAlongEveryMap() {
+        for j in Journey.all {
+            XCTAssertEqual(j.map.stopIndex, j.map.stopIndex.sorted(), j.id)
+            XCTAssertEqual(Set(j.map.stopIndex).count, j.stops.count, j.id)
+            XCTAssertEqual(j.map.stopIndex.last, j.map.route.count - 1, j.id)
+        }
+    }
 }

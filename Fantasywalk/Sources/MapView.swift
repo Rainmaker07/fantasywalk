@@ -11,9 +11,11 @@ struct MapView: View {
         NavigationStack {
             Group {
                 if artwork.custom.contains(key) {
-                    OwnMap(image: artwork.image(key))
+                    OwnMap(key: key).id("\(key)#\(artwork.revision(key))")
                 } else {
-                    TrailMapView(journey: journey, km: store.progress(journey).km, style: style, key: key).id(journey.id)
+                    let km = store.progress(journey).km
+                    // A new identity when the distance changes, so the map opens at your new position.
+                    TrailMapView(journey: journey, km: km, style: style, key: key).id("\(journey.id)-\(Int(km))")
                 }
             }
             .background((style == .ink ? Color(red: 0.55, green: 0.40, blue: 0.22) : Color.night).ignoresSafeArea())
@@ -42,7 +44,6 @@ struct MapView: View {
 }
 
 struct TrailMapView: View {
-    @Environment(Artwork.self) private var artwork
     let journey: Journey
     let km: Double
     let style: MapStyle
@@ -52,10 +53,9 @@ struct TrailMapView: View {
         GeometryReader { screen in
             let w = screen.size.width, h = w * journey.map.aspect, here = journey.routePosition(at: km)
             let spot = scaled(journey.point(atRoute: here), w, h)
-            ScrollViewReader { proxy in
             ScrollView {
                 ZStack(alignment: .topLeading) {
-                    Image(uiImage: artwork.image(key)).resizable().frame(width: w, height: h).accessibilityHidden(true)
+                    ArtView(key: key).frame(width: w, height: h)
                     trail(from: 0, to: Double(journey.map.route.count - 1), w, h)
                         .stroke(style == .ink ? Color.ink : .white, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [0.5, 8]))
                     trail(from: 0, to: here, w, h)
@@ -66,21 +66,10 @@ struct TrailMapView: View {
                         .shadow(color: .black.opacity(0.5), radius: 4).position(spot).accessibilityLabel("You are here")
                 }
                 .frame(width: w, height: h)
-                // An invisible marker in the layout at your position, for the map to scroll to.
-                .background(alignment: .top) {
-                    VStack(spacing: 0) {
-                        Color.clear.frame(height: max(0, spot.y))
-                        Color.clear.frame(height: 1).id("here")
-                    }
-                }
             }
             .scrollIndicators(.hidden)
-            // Scrolling has to wait until the map has been laid out, or it is ignored.
-            .task(id: km) {
-                try? await Task.sleep(for: .milliseconds(150))
-                proxy.scrollTo("here", anchor: UnitPoint(x: 0.5, y: 0.55))
-            }
-            }
+            // Opens with your position on screen.
+            .defaultScrollAnchor(UnitPoint(x: 0.5, y: min(max(spot.y / max(h, 1), 0), 1)))
         }
     }
 
@@ -116,7 +105,9 @@ struct TrailMapView: View {
 
 /// Your own map picture. The trail is not drawn on it, because its places are not known to the app.
 struct OwnMap: View {
-    let image: UIImage
+    @Environment(Artwork.self) private var artwork
+    let key: String
+    @State private var image: UIImage?
     @State private var zoom = 1.0
     @GestureState private var pinch = 1.0
 
@@ -124,12 +115,15 @@ struct OwnMap: View {
         GeometryReader { geo in
             let scale = min(max(zoom * pinch, 1), 6)
             ScrollView([.horizontal, .vertical]) {
-                Image(uiImage: image).resizable().scaledToFit().frame(width: geo.size.width * scale)
-                    .frame(minHeight: geo.size.height)
-                    .accessibilityLabel("Your own map")
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFit().frame(width: geo.size.width * scale)
+                        .frame(minHeight: geo.size.height)
+                        .accessibilityLabel("Your own map")
+                }
             }
             .scrollIndicators(.hidden)
             .simultaneousGesture(MagnifyGesture().updating($pinch) { v, s, _ in s = v.magnification }.onEnded { zoom = min(max(zoom * $0.magnification, 1), 6) })
         }
+        .task { image = await artwork.load(artwork.request(key, pixels: CGSize(width: 2600, height: 2600))) }
     }
 }

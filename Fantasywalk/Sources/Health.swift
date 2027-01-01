@@ -38,16 +38,18 @@ struct Health {
         return out
     }
 
-    /// Emits whenever Apple Health records new walking distance while the app is open.
+    /// Emits whenever Apple Health records new steps or walking distance while the app is open.
     func changes() -> AsyncStream<Void> {
         AsyncStream { continuation in
             guard HKHealthStore.isHealthDataAvailable() else { return continuation.finish() }
-            let query = HKObserverQuery(sampleType: distance, predicate: nil) { _, done, _ in
-                continuation.yield()
-                done()
+            let queries = [distance, steps].map { type in
+                HKObserverQuery(sampleType: type, predicate: nil) { _, done, _ in
+                    continuation.yield()
+                    done()
+                }
             }
-            store.execute(query)
-            continuation.onTermination = { [store] _ in store.stop(query) }
+            queries.forEach(store.execute)
+            continuation.onTermination = { [store] _ in queries.forEach(store.stop) }
         }
     }
 }

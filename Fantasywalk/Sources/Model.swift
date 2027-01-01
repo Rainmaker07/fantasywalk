@@ -52,7 +52,7 @@ struct Journey: Codable, Identifiable, Hashable {
             let end = i + 1 < scenes.count ? scenes[i + 1].fromKm : totalKm
             return "\(Int(scenes[i].fromKm.rounded()).formatted())–\(Int(end.rounded()).formatted()) km"
         }
-        if !stretches.isEmpty { lines.append("Walk screen from " + stretches.joined(separator: " and ")) }
+        if !stretches.isEmpty { lines.append("Walk screen, " + stretches.joined(separator: " and ")) }
         let arrivals = stops.dropFirst().filter { scene(at: $0.km).art == key }.map(\.name)
         if !arrivals.isEmpty { lines.append("Arriving at " + arrivals.joined(separator: ", ")) }
         if scenes.last?.art == key { lines.append("Cover in the Journeys list") }
@@ -74,6 +74,11 @@ struct Journey: Codable, Identifiable, Hashable {
         let f = position - Double(i), a = map.route[i], b = map.route[j]
         return CGPoint(x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f)
     }
+
+    /// Roads that branch off this one.
+    var roads: [Journey] { Journey.all.filter { $0.branch?.journey == id } }
+    /// Roads that branch off at this distance.
+    func roads(at km: Double) -> [Journey] { roads.filter { abs(($0.branch?.km ?? -100) - km) < 1 } }
 
     static let all: [Journey] = {
         guard let url = Bundle.main.url(forResource: "journeys", withExtension: "json"),

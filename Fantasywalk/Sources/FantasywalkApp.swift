@@ -37,7 +37,7 @@ struct RootView: View {
             .onChange(of: phase) { _, new in
                 if new == .active { Task { await store.refresh() } }
             }
-            .fullScreenCover(item: $store.arrival) { ArrivalView(arrival: $0) }
+            .fullScreenCover(item: $store.arrival, onDismiss: { store.showNextArrival() }) { ArrivalView(arrival: $0) }
         } else {
             OnboardingView()
         }

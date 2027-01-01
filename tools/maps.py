@@ -28,8 +28,17 @@ def route(k, seed, aspect):
     return q, [40 * i for i in range(k)]
 
 
-def build(jid, k):
-    st = STYLE[jid]; sd = st['seed']; asp = st['aspect']; q, stops = route(k, sd, asp); y, x = np.mgrid[0:N, 0:N] / N
+def spaced(kms, last):
+    """Route index of each stop: legs drawn to scale, but never so short that two labels collide."""
+    legs = np.diff(kms) / kms[-1]; floor = .055
+    short = legs < floor
+    for _ in range(8):
+        w = np.where(short, floor, legs * (1 - floor * short.sum()) / legs[~short].sum()); short = short | (w < floor)
+    return [int(round(v * last)) for v in np.r_[0, np.cumsum(w)]]
+
+
+def build(jid, kms):
+    st = STYLE[jid]; sd = st['seed']; asp = st['aspect']; q, _ = route(len(kms), sd, asp); stops = spaced(kms, len(q) - 1); y, x = np.mgrid[0:N, 0:N] / N
     n = fbm(sd + 1, 5, 9); R = fbm(sd, 9, 9, True); up = 1 - y; bx = x / asp
     m = np.ones((N, N), bool)
     for a, b in zip(q, q[1:]):
@@ -133,6 +142,6 @@ def ink(jid, st, q, F, path):
 
 if __name__ == '__main__':
     src, out, jid = sys.argv[1:4]; js = json.load(open(src)); j = next(j for j in js if j['id'] == jid)
-    st, q, stops, F = build(jid, len(j['stops']))
+    st, q, stops, F = build(jid, [p['km'] for p in j['stops']])
     json.dump(dict(aspect=st['aspect'], route=[[round(float(a), 4), round(float(b), 4)] for a, b in q], stopIndex=stops), open(f'{out}/{jid}.json', 'w'))
     painted(jid, st, q, F, f'{out}/map_{jid}.jpg'); ink(jid, st, q, F, f'{out}/ink_{jid}.jpg')

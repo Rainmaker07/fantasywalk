@@ -3,16 +3,15 @@ import SwiftUI
 struct WalkView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var drift = false
 
-    private var focused: Journey { Journey.with(id: store.focus) }
+    /// With one journey at a time, this screen always shows the one your steps count on.
+    private var shown: Journey { Journey.with(id: store.saved.mode == .one ? store.current : store.focus) }
 
     var body: some View {
         @Bindable var store = store
-        let art = focused.scene(at: store.progress(focused).km).art
+        let art = shown.scene(at: store.progress(shown).km).art
         ZStack {
-            ArtView(key: art)
-                .scaleEffect(drift ? 1.09 : 1)
+            DriftingArt(key: art)
                 .id(art)
                 .transition(.opacity)
                 .ignoresSafeArea()
@@ -28,14 +27,28 @@ struct WalkView: View {
                 }
                 .tabViewStyle(.page(indexDisplayMode: .always))
             } else {
-                WalkPage(journey: focused).padding(.bottom, 12)
+                WalkPage(journey: shown).padding(.bottom, 12)
             }
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: art)
-        .onAppear {
-            guard !reduceMotion, store.demo == nil else { return }
-            withAnimation(.easeInOut(duration: 24).repeatForever(autoreverses: true)) { drift = true }
-        }
+    }
+}
+
+/// A painting that drifts closer for a couple of minutes and then rests, to spare the battery.
+struct DriftingArt: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let key: String
+    @State private var drift = false
+
+    var body: some View {
+        ArtView(key: key, zoom: 1.09)
+            .scaleEffect(drift ? 1.09 : 1)
+            .onAppear {
+                guard !reduceMotion, store.demo == nil else { return }
+                withAnimation(.easeInOut(duration: 24).repeatCount(5, autoreverses: true)) { drift = true }
+            }
+            .onDisappear { drift = false }
     }
 }
 
@@ -46,18 +59,27 @@ struct WalkPage: View {
     var body: some View {
         let progress = store.progress(journey), km = min(progress.km, journey.totalKm)
         let last = journey.stops[journey.reached(at: km) - 1], next = journey.nextStop(at: km)
-        VStack(alignment: .leading, spacing: 6) {
-            Text(journey.title).font(.subheadline.weight(.medium))
-            Text(heading(km: km, last: last, next: next)).font(.inscription(40, relativeTo: .largeTitle)).lineLimit(3).minimumScaleFactor(0.7)
-                .accessibilityAddTraits(.isHeader)
-            if let next { Text(ahead(next, km)).font(.callout) }
-            Spacer(minLength: 24)
-            card(progress: progress, km: km, last: last, next: next)
+        // Scrolls only when large text does not fit.
+        GeometryReader { geo in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(journey.title).font(.subheadline.weight(.medium))
+                    Text(heading(km: km, last: last, next: next)).font(.inscription(40, relativeTo: .largeTitle)).lineLimit(3).minimumScaleFactor(0.7)
+                        .accessibilityAddTraits(.isHeader)
+                    if let next { Text(ahead(next, km)).font(.callout) }
+                    Spacer(minLength: 24)
+                    card(progress: progress, km: km, last: last, next: next)
+                }
+                // Blank shapes instead of "0 km" until Apple Health has answered.
+                .redacted(reason: store.loaded || store.problem != nil ? [] : .placeholder)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .topLeading)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
         }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 20)
-        .padding(.top, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func heading(km: Double, last: Journey.Stop, next: Journey.Stop?) -> String {
